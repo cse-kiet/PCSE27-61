@@ -1,0 +1,14 @@
+{
+  "best_model": "SVM-RBF",
+  "accuracy": 0.7666666666666667,
+  "precision": 0.7857142857142857,
+  "recall": 0.7333333333333333,
+  "f1": 0.7586206896551724,
+  "dep_recall_train": 0.9166666666666666,
+  "nrm_recall_train": 0.9,
+  "reliability": 0.9082951062292475,
+  "n_depressed": 60,
+  "n_normal": 60,
+  "n_total": 120,
+  "n_features": 40
+}

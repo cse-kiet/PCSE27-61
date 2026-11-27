@@ -1,0 +1,415 @@
+{% extends 'base.html' %}
+{% block title %}User Profiles{% endblock %}
+{% block page_title %}User Profiles{% endblock %}
+{% block page_subtitle %}— Manage & Analyze Social Media Users{% endblock %}
+
+{% block head %}
+<style>
+  .user-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 18px;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .user-card:hover { transform: translateY(-2px); box-shadow: 0 10px 35px rgba(0,0,0,.3); }
+  .avatar-circle {
+    width: 48px; height: 48px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 800; color: #fff; flex-shrink: 0;
+  }
+  .platform-icon { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.06); }
+  .severity-pill {
+    font-size: 10px; padding: 3px 10px; border-radius: 99px;
+    font-weight: 700; letter-spacing: .04em;
+  }
+  .post-item {
+    background: rgba(255,255,255,.03); border: 1px solid var(--card-border);
+    border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 12px;
+  }
+  .modal-dark {
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: 16px; padding: 28px;
+  }
+  .feed-preview-bar { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  .feed-preview-track { flex:1; height:6px; background:rgba(255,255,255,.06); border-radius:99px; overflow:hidden; }
+  .feed-preview-fill  { height:100%; border-radius:99px; transition: width 1s ease; width:0; }
+  #addPanel { display:none; }
+  #detailPanel { display:none; }
+  .color-swatch {
+    width:28px; height:28px; border-radius:50%; cursor:pointer;
+    border: 2px solid transparent; transition: border-color .15s;
+  }
+  .color-swatch.selected { border-color: #fff; }
+  .empty-state { text-align:center; padding: 60px 20px; color: var(--text-muted); }
+  .empty-state i { font-size: 48px; margin-bottom: 16px; opacity: .3; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  <!-- Left: User list -->
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-users"></i></div>
+          Social Media Users
+          <span class="tag tag-purple ms-auto" id="userCountBadge" style="font-size:10px;">0 users</span>
+        </div>
+        <button class="btn-primary-custom ms-3" id="showAddBtn" style="padding:7px 16px; font-size:12px;">
+          <i class="fas fa-plus"></i> Add User
+        </button>
+      </div>
+
+      <!-- Add user inline panel -->
+      <div id="addPanel" style="padding: 16px 20px; border-bottom: 1px solid var(--card-border); background: rgba(99,102,241,.05);">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label" style="font-size:11px;">Full Name *</label>
+            <input class="form-control" id="addName" placeholder="e.g. Aisha Khan">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" style="font-size:11px;">Handle / Username</label>
+            <input class="form-control" id="addHandle" placeholder="e.g. @aisha_k">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label" style="font-size:11px;">Platform</label>
+            <select class="form-control" id="addPlatform">
+              <option>Instagram</option><option>Twitter/X</option><option>Facebook</option>
+              <option>Reddit</option><option>LinkedIn</option><option>Other</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label" style="font-size:11px;">Avatar Color</label>
+            <div class="d-flex gap-2 flex-wrap mt-1" id="colorSwatches">
+              <div class="color-swatch selected" data-c="#6366f1" style="background:#6366f1;"></div>
+              <div class="color-swatch" data-c="#f97316" style="background:#f97316;"></div>
+              <div class="color-swatch" data-c="#22c55e" style="background:#22c55e;"></div>
+              <div class="color-swatch" data-c="#ef4444" style="background:#ef4444;"></div>
+              <div class="color-swatch" data-c="#06b6d4" style="background:#06b6d4;"></div>
+              <div class="color-swatch" data-c="#a855f7" style="background:#a855f7;"></div>
+              <div class="color-swatch" data-c="#eab308" style="background:#eab308;"></div>
+            </div>
+          </div>
+          <div class="col-md-2 d-flex gap-2">
+            <button class="btn-primary-custom" id="saveUserBtn" style="padding:8px 14px; font-size:12px; flex:1;">
+              <i class="fas fa-check"></i> Save
+            </button>
+            <button class="btn-secondary-custom" id="cancelAddBtn" style="padding:8px 14px; font-size:12px;">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        </div>
+        <div id="addAlert" class="d-none mt-2"></div>
+      </div>
+
+      <div class="card-body-custom">
+        <div id="userGrid" class="row g-3">
+          <div class="col-12">
+            <div class="empty-state">
+              <i class="fas fa-users"></i>
+              <p>No users yet. Add a social media user to start analyzing their posts.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: User detail / analyze panel -->
+  <div class="col-xl-4">
+
+    <!-- Placeholder when no user selected -->
+    <div id="noSelectPanel" class="card" style="height: 100%;">
+      <div class="card-body-custom d-flex flex-column align-items-center justify-content-center" style="min-height:300px;">
+        <i class="fas fa-user-circle" style="font-size:48px; color:var(--text-muted); opacity:.3; margin-bottom:16px;"></i>
+        <p style="font-size:13px; color:var(--text-muted); text-align:center;">Select a user from the left to view their profile, analyze posts and see their MoodFeed assignment.</p>
+      </div>
+    </div>
+
+    <!-- Detail panel (shown when user selected) -->
+    <div id="detailPanel">
+      <!-- User header -->
+      <div class="card mb-3">
+        <div class="card-body-custom">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="avatar-circle" id="detailAvatar" style="background:#6366f1; font-size:20px;">A</div>
+            <div>
+              <div style="font-size:16px; font-weight:800;" id="detailName">—</div>
+              <div style="font-size:12px; color:var(--text-muted);" id="detailHandle">—</div>
+            </div>
+            <span class="severity-pill ms-auto" id="detailSeverityPill">—</span>
+          </div>
+          <!-- MoodFeed assignment -->
+          <div id="detailFeedBox" style="border-radius:10px; padding:12px; margin-bottom:12px;">
+            <div style="font-size:10px; text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px; opacity:.7;">MoodFeed Assignment</div>
+            <div style="font-size:14px; font-weight:800;" id="detailFeedName">—</div>
+            <div style="font-size:11px; margin-top:2px; opacity:.7;" id="detailFeedDesc">—</div>
+          </div>
+          <!-- Feed mix mini bars -->
+          <div id="detailFeedBars"></div>
+        </div>
+      </div>
+
+      <!-- Analyze new post -->
+      <div class="card mb-3">
+        <div class="card-header-custom">
+          <div class="card-title-custom" style="font-size:13px;">
+            <div class="card-title-icon" style="width:30px;height:30px;font-size:13px;"><i class="fas fa-pen"></i></div>
+            Analyze a Post
+          </div>
+        </div>
+        <div class="card-body-custom">
+          <textarea class="form-control mb-2" id="postTextarea" rows="3"
+            placeholder="Paste a social media post here to analyze and update this user's feed group…"
+            style="font-size:13px; resize:vertical;"></textarea>
+          <button class="btn-primary-custom w-100" id="analyzePostBtn">
+            <i class="fas fa-brain"></i> Analyze Post
+          </button>
+          <div id="analyzeResult" class="d-none mt-2"></div>
+        </div>
+      </div>
+
+      <!-- Post history -->
+      <div class="card">
+        <div class="card-header-custom">
+          <div class="card-title-custom" style="font-size:13px;">
+            <div class="card-title-icon" style="width:30px;height:30px;font-size:13px;"><i class="fas fa-history"></i></div>
+            Post History
+          </div>
+          <span class="tag tag-purple ms-auto" style="font-size:10px;" id="postCountBadge">0 posts</span>
+        </div>
+        <div class="card-body-custom" id="postHistoryList" style="max-height:320px; overflow-y:auto;">
+          <p style="font-size:12px; color:var(--text-muted); text-align:center; padding:20px;">No posts analyzed yet.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SEV_COLORS = {
+  'Severe Risk': '#ef4444', 'High Risk': '#f97316',
+  'Moderate Risk': '#eab308', 'Low Risk': '#22c55e', 'Minimal Risk': '#6366f1',
+  'Unknown': '#6b7280'
+};
+
+let selectedColor  = '#6366f1';
+let selectedUserId = null;
+let allUsers       = [];
+
+// ── Color swatches ────────────────────────────────────────────────────────
+document.querySelectorAll('.color-swatch').forEach(s => {
+  s.addEventListener('click', () => {
+    document.querySelectorAll('.color-swatch').forEach(x => x.classList.remove('selected'));
+    s.classList.add('selected');
+    selectedColor = s.dataset.c;
+  });
+});
+
+// ── Add user panel toggle ─────────────────────────────────────────────────
+document.getElementById('showAddBtn').addEventListener('click', () => {
+  document.getElementById('addPanel').style.display = 'block';
+});
+document.getElementById('cancelAddBtn').addEventListener('click', () => {
+  document.getElementById('addPanel').style.display = 'none';
+});
+
+// ── Save user ─────────────────────────────────────────────────────────────
+document.getElementById('saveUserBtn').addEventListener('click', async () => {
+  const name     = document.getElementById('addName').value.trim();
+  const handle   = document.getElementById('addHandle').value.trim();
+  const platform = document.getElementById('addPlatform').value;
+  const alertEl  = document.getElementById('addAlert');
+
+  if (!name) { showAlert(alertEl, 'warning', 'Name is required.'); return; }
+
+  const res  = await fetch('/users/add', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({name, handle, platform, avatar_color: selectedColor}),
+  });
+  const data = await res.json();
+  if (data.success) {
+    document.getElementById('addPanel').style.display = 'none';
+    document.getElementById('addName').value = '';
+    document.getElementById('addHandle').value = '';
+    loadUsers();
+  } else {
+    showAlert(alertEl, 'danger', data.message || 'Failed to add user.');
+  }
+});
+
+// ── Load all users ────────────────────────────────────────────────────────
+async function loadUsers() {
+  const res  = await fetch('/users/data');
+  const data = await res.json();
+  allUsers   = data.users || [];
+
+  document.getElementById('userCountBadge').textContent = `${allUsers.length} user${allUsers.length !== 1 ? 's' : ''}`;
+  const grid = document.getElementById('userGrid');
+
+  if (!allUsers.length) {
+    grid.innerHTML = `<div class="col-12"><div class="empty-state"><i class="fas fa-users"></i><p>No users yet. Add a social media user above.</p></div></div>`;
+    return;
+  }
+
+  grid.innerHTML = allUsers.map(u => {
+    const sevColor = SEV_COLORS[u.severity_label] || '#6b7280';
+    const platform_icon = {'Instagram':'fa-instagram','Twitter/X':'fa-x-twitter','Facebook':'fa-facebook',
+      'Reddit':'fa-reddit','LinkedIn':'fa-linkedin','Other':'fa-globe'}[u.platform] || 'fa-globe';
+    return `<div class="col-sm-6">
+      <div class="user-card" onclick="selectUser(${u.id})" style="cursor:pointer; background:#131c31; ${selectedUserId === u.id ? 'border-color:'+u.avatar_color+';box-shadow:0 0 0 2px '+u.avatar_color+'44;' : ''}">
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="avatar-circle" style="background:${u.avatar_color}; font-weight:800; color:#fff;">${u.name[0].toUpperCase()}</div>
+          <div style="min-width:0;">
+            <div class="user-name" style="font-size:14px; font-weight:700; color:#ffffff !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${u.name}</div>
+            <div style="font-size:11.5px; color:#94a3b8;">
+              <i class="fab ${platform_icon} me-1"></i>${u.handle || u.platform}
+            </div>
+          </div>
+          <button onclick="event.stopPropagation(); deleteUser(${u.id})" style="margin-left:auto; background:none; border:none; color:var(--text-muted); cursor:pointer; padding:4px 6px; border-radius:6px;">
+            <i class="fas fa-trash-can" style="font-size:11px;"></i>
+          </button>
+        </div>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+          <span class="severity-pill" style="background:${sevColor}22; color:${sevColor}; border:1px solid ${sevColor}44;">${u.severity_label}</span>
+          <span class="tag" style="font-size:10px; background:${u.feed_color}18; color:${u.feed_color}; border-color:${u.feed_color}33;">
+            <i class="fas ${u.feed_icon} me-1"></i>${u.feed_name}
+          </span>
+          <span style="font-size:10px; color:var(--text-muted); margin-left:auto;">${u.post_count} post${u.post_count !== 1 ? 's' : ''}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Select user → show detail ─────────────────────────────────────────────
+async function selectUser(uid) {
+  selectedUserId = uid;
+  document.getElementById('noSelectPanel').style.display  = 'none';
+  document.getElementById('detailPanel').style.display    = 'block';
+  loadUsers(); // re-render to show active border
+
+  const res  = await fetch(`/users/posts/${uid}`);
+  const data = await res.json();
+  if (!data.success) return;
+
+  const u   = data.user;
+  const cfg = data.feed_config;
+
+  // Header
+  document.getElementById('detailAvatar').textContent         = u.name[0].toUpperCase();
+  document.getElementById('detailAvatar').style.background    = u.avatar_color;
+  document.getElementById('detailName').textContent           = u.name;
+  document.getElementById('detailHandle').textContent         = (u.handle ? u.handle + ' · ' : '') + u.platform;
+
+  const sevColor = SEV_COLORS[u.severity_label] || '#6b7280';
+  const pill = document.getElementById('detailSeverityPill');
+  pill.textContent = u.severity_label;
+  pill.style.cssText = `background:${sevColor}22; color:${sevColor}; border:1px solid ${sevColor}44;`;
+
+  // Feed box
+  const box = document.getElementById('detailFeedBox');
+  box.style.background = cfg.color + '14';
+  box.style.border     = `1px solid ${cfg.color}33`;
+  document.getElementById('detailFeedName').textContent = `<i class="fas ${cfg.icon}"></i> ${cfg.name}`;
+  document.getElementById('detailFeedName').innerHTML   = `<i class="fas ${cfg.icon} me-2" style="color:${cfg.color}"></i>${cfg.name}`;
+  document.getElementById('detailFeedDesc').textContent = cfg.desc || '—';
+
+  // Feed bars
+  const barsEl = document.getElementById('detailFeedBars');
+  barsEl.innerHTML = (cfg.feed_mix || []).map(m =>
+    `<div class="feed-preview-bar">
+      <i class="fas ${m.icon}" style="color:${m.color}; width:14px; font-size:11px;"></i>
+      <div class="feed-preview-track"><div class="feed-preview-fill" style="background:${m.color};" data-w="${m.pct}"></div></div>
+      <span style="font-size:10px; color:var(--text-muted); min-width:90px; white-space:nowrap;">${m.type}</span>
+      <span style="font-size:10px; font-weight:700; color:${m.color};">${m.pct}%</span>
+    </div>`
+  ).join('');
+
+  // Posts
+  const posts    = data.posts || [];
+  const postEl   = document.getElementById('postHistoryList');
+  const postBadge= document.getElementById('postCountBadge');
+  postBadge.textContent = `${posts.length} post${posts.length !== 1 ? 's' : ''}`;
+
+  if (!posts.length) {
+    postEl.innerHTML = '<p style="font-size:12px; color:var(--text-muted); text-align:center; padding:20px;">No posts yet. Analyze one above.</p>';
+  } else {
+    postEl.innerHTML = posts.map(p => {
+      const sc = SEV_COLORS[p.severity] || '#6b7280';
+      return `<div class="post-item">
+        <div class="d-flex gap-2 mb-1 align-items-center">
+          <span class="severity-pill" style="background:${sc}22; color:${sc}; border:1px solid ${sc}44; font-size:9px;">${p.severity}</span>
+          <span style="font-size:10px; color:var(--text-muted); margin-left:auto;">${p.timestamp}</span>
+        </div>
+        <div style="color:var(--text); line-height:1.5;">${p.text}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Animate bars
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll('.feed-preview-fill').forEach(b => { b.style.width = b.dataset.w + '%'; });
+  }));
+}
+
+// ── Analyze post ──────────────────────────────────────────────────────────
+document.getElementById('analyzePostBtn').addEventListener('click', async () => {
+  const text    = document.getElementById('postTextarea').value.trim();
+  const alertEl = document.getElementById('analyzeResult');
+  if (!text || !selectedUserId) { showAlert(alertEl, 'warning', 'Paste a post first.'); return; }
+
+  document.getElementById('analyzePostBtn').innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Analyzing…';
+  document.getElementById('analyzePostBtn').disabled = true;
+
+  const res  = await fetch('/users/analyze', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({user_id: selectedUserId, text}),
+  });
+  const data = await res.json();
+
+  document.getElementById('analyzePostBtn').innerHTML = '<i class="fas fa-brain"></i> Analyze Post';
+  document.getElementById('analyzePostBtn').disabled  = false;
+
+  if (data.success) {
+    const r = data.result;
+    const sc = SEV_COLORS[r.severity] || '#6b7280';
+    showAlert(alertEl, 'success',
+      `${r.prediction} · <strong>${r.severity}</strong> · ${(r.confidence*100).toFixed(1)}% confidence<br>
+       <span style="font-size:11px; color:var(--text-muted);">New feed: <strong>${data.feed_name}</strong></span>`);
+    document.getElementById('postTextarea').value = '';
+    selectUser(selectedUserId); // refresh detail
+  } else {
+    showAlert(alertEl, 'danger', data.message || 'Analysis failed.');
+  }
+});
+
+// ── Delete user ───────────────────────────────────────────────────────────
+async function deleteUser(uid) {
+  if (!confirm('Delete this user and all their posts?')) return;
+  await fetch(`/users/delete/${uid}`, {method: 'DELETE'});
+  if (selectedUserId === uid) {
+    selectedUserId = null;
+    document.getElementById('detailPanel').style.display   = 'none';
+    document.getElementById('noSelectPanel').style.display = 'block';
+  }
+  loadUsers();
+}
+
+// ── Helper ────────────────────────────────────────────────────────────────
+function showAlert(el, type, msg) {
+  const icons = {success:'fa-check-circle', danger:'fa-times-circle', warning:'fa-exclamation-triangle'};
+  el.className = `alert-custom alert-${type}`;
+  el.innerHTML = `<i class="fas ${icons[type]||'fa-info-circle'}"></i><span>${msg}</span>`;
+  el.classList.remove('d-none');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+loadUsers();
+</script>
+{% endblock %}

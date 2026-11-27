@@ -1,0 +1,572 @@
+{% extends 'base.html' %}
+{% block title %}Analyze Post{% endblock %}
+{% block page_title %}Analyze Post{% endblock %}
+{% block page_subtitle %}— Real-time Depression Detection{% endblock %}
+
+{% block head %}
+<style>
+  /* ── Hero banner ── */
+  .hero-banner {
+    background: linear-gradient(135deg,
+      rgba(99, 102, 241, 0.08) 0%,
+      rgba(15, 23, 42, 0.6) 50%,
+      rgba(20, 184, 166, 0.05) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--r-lg);
+    padding: 32px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 28px;
+    box-shadow: var(--shadow-md);
+  }
+  .hero-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.25);
+    border-radius: 99px; padding: 5px 14px; font-size: 11.5px; font-weight: 600;
+    color: #c7d2fe; margin-bottom: 14px; letter-spacing: .02em;
+  }
+  .hero-title {
+    font-size: 26px; font-weight: 800; letter-spacing: -.02em;
+    color: #f8fafc; line-height: 1.25; margin-bottom: 10px;
+  }
+  .hero-sub { font-size: 13.5px; color: var(--text-muted); line-height: 1.7; max-width: 540px; }
+  .hero-stats {
+    display: flex; gap: 28px; margin-top: 22px; flex-wrap: wrap;
+  }
+  .hero-stat-item { display: flex; flex-direction: column; }
+  .hero-stat-val  { font-size: 20px; font-weight: 800; color: var(--text); letter-spacing: -.02em; }
+  .hero-stat-lbl  { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+
+  /* ── Analysis input card ── */
+  .input-card {
+    background: var(--bg-card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--r);
+    padding: 24px;
+    position: relative;
+    transition: border-color var(--t);
+  }
+  .input-card:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+  }
+  .char-counter {
+    position: absolute; bottom: 28px; right: 30px;
+    font-size: 11px; color: var(--text-dim); font-weight: 600;
+    pointer-events: none;
+  }
+
+  /* ── Image upload drop zone ── */
+  .img-upload-zone {
+    border: 1.5px dashed rgba(255, 255, 255, 0.15);
+    border-radius: var(--r-sm);
+    padding: 22px;
+    text-align: center;
+    cursor: pointer;
+    transition: all var(--t);
+    background: rgba(255, 255, 255, 0.015);
+    position: relative;
+    overflow: hidden;
+  }
+  .img-upload-zone:hover { border-color: var(--cyan); background: rgba(20, 184, 166, 0.04); }
+  .img-upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  #imgPreviewWrap { display: none; }
+  #imgPreview { width: 100%; border-radius: 8px; max-height: 160px; object-fit: cover; }
+
+  /* ── Result section ── */
+  #resultSection { animation: fadeUp .35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+  .result-header {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--card-border);
+    border-radius: var(--r); padding: 24px; margin-bottom: 20px;
+    position: relative; overflow: hidden;
+  }
+
+  .verdict-chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 18px; border-radius: 99px;
+    font-size: 15px; font-weight: 700; border: 1.5px solid;
+    letter-spacing: .01em; margin-bottom: 12px;
+  }
+
+  /* ── Emotion chips ── */
+  .emotion-chip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .emotion-chip {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--card-border);
+    border-radius: 99px; padding: 6px 14px; font-size: 12.5px;
+    transition: all var(--t);
+  }
+  .emotion-chip:hover { background: rgba(255, 255, 255, 0.07); transform: translateY(-1px); border-color: rgba(255, 255, 255, 0.15); }
+  .emotion-chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .emotion-chip-pct { font-weight: 700; font-size: 11.5px; }
+
+  /* ── Score pill ── */
+  .score-pill {
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(255, 255, 255, 0.02); border: 1px solid var(--card-border);
+    border-radius: var(--r-sm); padding: 12px 16px; transition: all var(--t);
+  }
+  .score-pill:hover { background: rgba(255, 255, 255, 0.05); }
+  .score-pill-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+
+  /* ── Advice card ── */
+  .advice-card {
+    border-radius: var(--r-sm); padding: 18px 22px;
+    border: 1px solid; position: relative; overflow: hidden;
+  }
+  .advice-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 3px; height: 100%; border-radius: 2px 0 0 2px;
+  }
+
+  /* ── Training step ── */
+  .train-step {
+    display: flex; align-items: flex-start; gap: 14px; margin-bottom: 20px;
+  }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11.5px; font-weight: 700; color: #a5b4fc; flex-shrink: 0;
+  }
+  .step-body { flex: 1; }
+
+  /* ── Metric pill (post training) ── */
+  .metric-pill {
+    display: flex; flex-direction: column; align-items: center;
+    background: rgba(255, 255, 255, 0.02); border: 1px solid var(--card-border);
+    border-radius: var(--r-sm); padding: 12px 8px; text-align: center;
+    transition: all var(--t);
+  }
+  .metric-pill:hover { background: rgba(99, 102, 241, 0.08); border-color: rgba(99, 102, 241, 0.25); }
+  .metric-pill-val {
+    font-size: 18px; font-weight: 800; letter-spacing: -.02em;
+    color: var(--text);
+  }
+  .metric-pill-lbl { font-size: 9.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; font-weight: 600; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Hero Banner -->
+<div class="hero-banner">
+  <div class="hero-pill"><i class="fas fa-stethoscope"></i> Clinical-Grade Screening Platform</div>
+  <div class="hero-title">Social Media Mental Health Screening</div>
+  <div class="hero-sub">Multi-modal assessment utilizing natural language processing and computer vision to evaluate depressive linguistic patterns and visual cues across five validated risk tiers.</div>
+  <div class="hero-stats">
+    <div class="hero-stat-item">
+      <span class="hero-stat-val">4</span>
+      <span class="hero-stat-lbl">ML Models</span>
+    </div>
+    <div class="hero-stat-item">
+      <span class="hero-stat-val">40</span>
+      <span class="hero-stat-lbl">Visual Markers</span>
+    </div>
+    <div class="hero-stat-item">
+      <span class="hero-stat-val">5</span>
+      <span class="hero-stat-lbl">Risk Tiers</span>
+    </div>
+    <div class="hero-stat-item">
+      <span class="hero-stat-val">Real-time</span>
+      <span class="hero-stat-lbl">Inference</span>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+
+  <!-- ────────────────── LEFT: Analysis Input ────────────────── -->
+  <div class="col-xl-7 col-lg-6">
+    <div class="card">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-notes-medical"></i></div>
+          Screen Social Media Post
+          <span class="tag tag-cyan ms-auto" style="font-size:11px;">Text &amp; Image</span>
+        </div>
+      </div>
+      <div class="card-body-custom">
+
+        <form id="predictForm">
+          <!-- Text input -->
+          <div class="mb-4" style="position:relative;">
+            <label class="form-label" for="postText">
+              <i class="fas fa-align-left me-1"></i>Social Media Post Text
+            </label>
+            <textarea class="form-control" id="postText" rows="6"
+              placeholder="Paste a post here… e.g. 'I can't stop thinking about how empty everything feels. I don't see the point anymore.'"
+              style="font-size:14px; line-height:1.7;"></textarea>
+            <div class="char-counter" id="charCounter">0 chars</div>
+          </div>
+
+          <!-- Image upload -->
+          <div class="mb-4">
+            <label class="form-label">
+              <i class="fas fa-image me-1"></i>Visual Attachment
+              <span style="font-weight:400; text-transform:none; color:var(--text-muted);">(optional)</span>
+            </label>
+            <div class="img-upload-zone" id="imgDropZone">
+              <input type="file" id="postImage" accept="image/png,image/jpeg">
+              <div id="imgPlaceholder">
+                <i class="fas fa-cloud-upload-alt" style="font-size:24px; color:rgba(6,182,212,.5); margin-bottom:8px; display:block;"></i>
+                <div style="font-size:13px; color:var(--text-muted);">Drop image here or <span style="color:var(--cyan); font-weight:600;">browse</span></div>
+                <div style="font-size:11px; color:var(--text-dim); margin-top:4px;">PNG, JPG — profile pics, screenshots, post images</div>
+              </div>
+              <div id="imgPreviewWrap">
+                <img id="imgPreview" alt="Preview">
+                <div style="font-size:11px; color:var(--cyan); margin-top:8px;" id="imgFileName"></div>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary-custom" id="predictBtn" style="font-size:15px; padding:13px 24px;">
+            <i class="fas fa-magnifying-glass-chart"></i> Run Clinical Assessment
+          </button>
+        </form>
+
+        <!-- Loader -->
+        <div id="predictLoader" class="d-none text-center mt-5 pb-3">
+          <div class="spinner-ring" style="width:40px; height:40px; border-width:3px;"></div>
+          <p class="mt-3" style="font-size:13px; color:var(--text-muted);">Running multi-model analysis…</p>
+          <p style="font-size:11px; color:var(--text-dim);">NLP + Visual feature extraction in progress</p>
+        </div>
+        <div id="predictAlert" class="d-none mt-3"></div>
+
+        <!-- ════════════ RESULT SECTION ════════════ -->
+        <div id="resultSection" class="result-section d-none mt-5">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px;">
+            <div style="height:1px; flex:1; background:linear-gradient(90deg, transparent, rgba(139,92,246,.4));"></div>
+            <span style="font-size:10px; color:var(--text-dim); font-weight:700; text-transform:uppercase; letter-spacing:.12em;">Analysis Result</span>
+            <div style="height:1px; flex:1; background:linear-gradient(90deg, rgba(6,182,212,.4), transparent);"></div>
+          </div>
+
+          <!-- Verdict + Gauge -->
+          <div class="result-header">
+            <div class="row align-items-center g-3">
+              <div class="col-md-7">
+                <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:8px;">Prediction</div>
+                <div id="predictionLabel" style="font-size:34px; font-weight:900; letter-spacing:-.03em; margin-bottom:14px; line-height:1;"></div>
+                <div id="severityBadge" class="verdict-chip mb-4"></div>
+                <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:7px;">Confidence Score</div>
+                <div class="custom-progress" style="height:8px; margin-bottom:6px;">
+                  <div id="confidenceBar" class="custom-progress-fill" style="width:0%"></div>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted);">
+                  <span>0%</span>
+                  <span id="confidencePct" style="font-weight:900; font-size:16px; color:var(--text);"></span>
+                  <span>100%</span>
+                </div>
+              </div>
+              <div class="col-md-5 d-flex justify-content-center">
+                <div class="gauge-container">
+                  <canvas id="gaugeChart" width="160" height="160"></canvas>
+                  <div class="gauge-text">
+                    <div class="gauge-value" id="gaugeValue">0%</div>
+                    <div class="gauge-label">confidence</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Score detail pills -->
+          <div id="scoreDetails" class="row g-2 mb-4"></div>
+
+          <!-- Emotion breakdown — chip style -->
+          <div style="margin-bottom:20px;">
+            <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:12px;">
+              <i class="fas fa-heart me-2" style="color:#ec4899;"></i>Detected Emotions
+            </div>
+            <div class="emotion-chip-grid" id="emotionBars"></div>
+          </div>
+
+          <!-- Advice -->
+          <div id="adviceCard" class="advice-card mb-4">
+            <div style="font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:8px;">
+              <i class="fas fa-lightbulb me-1" style="color:#fbbf24;"></i>Recommendation
+            </div>
+            <p id="adviceText" style="font-size:13.5px; color:var(--text); margin:0; line-height:1.8;"></p>
+          </div>
+
+          <!-- Resources (moderate+ risk) -->
+          <div id="resourcesSection" class="d-none">
+            <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:12px;">
+              <i class="fas fa-hand-holding-heart me-2" style="color:var(--cyan);"></i>Mental Health Resources
+            </div>
+            <div class="row g-2">
+              <div class="col-sm-6">
+                <a href="tel:+918448443234" class="resource-card">
+                  <div class="resource-icon" style="background:rgba(244,63,94,.14); color:#fb7185;">📞</div>
+                  <div>
+                    <div style="font-size:13px; font-weight:700;">iCall Helpline</div>
+                    <div style="font-size:11px; color:var(--text-muted);">+91-8448443234 · Free counselling</div>
+                  </div>
+                </a>
+              </div>
+              <div class="col-sm-6">
+                <a href="tel:18005990019" class="resource-card">
+                  <div class="resource-icon" style="background:rgba(16,185,129,.14); color:#34d399;">🆘</div>
+                  <div>
+                    <div style="font-size:13px; font-weight:700;">Vandrevala Foundation</div>
+                    <div style="font-size:11px; color:var(--text-muted);">1800-599-0019 · 24/7 support</div>
+                  </div>
+                </a>
+              </div>
+              <div class="col-sm-6">
+                <a href="https://www.nimhans.ac.in/" target="_blank" rel="noreferrer" class="resource-card">
+                  <div class="resource-icon" style="background:rgba(139,92,246,.14); color:#c4b5fd;">🏥</div>
+                  <div>
+                    <div style="font-size:13px; font-weight:700;">NIMHANS</div>
+                    <div style="font-size:11px; color:var(--text-muted);">National mental health institute</div>
+                  </div>
+                </a>
+              </div>
+              <div class="col-sm-6">
+                <a href="https://yourdost.com/" target="_blank" rel="noreferrer" class="resource-card">
+                  <div class="resource-icon" style="background:rgba(6,182,212,.14); color:#67e8f9;">💬</div>
+                  <div>
+                    <div style="font-size:13px; font-weight:700;">YourDost</div>
+                    <div style="font-size:11px; color:var(--text-muted);">Online counselling platform</div>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- MoodFeed Recommendation — filled by buildMoodFeed() in script.js -->
+          <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;
+                      letter-spacing:.08em; margin-bottom:12px; margin-top:8px;">
+            <i class="fas fa-rss me-2" style="color:var(--accent);"></i>
+            MoodFeed™ — Content Recommended for You
+          </div>
+          <div id="moodFeedSection" class="d-none mb-4"></div>
+
+          <p style="font-size:11px; color:var(--text-dim); text-align:center; margin-top:18px; line-height:1.7;">
+            <i class="fas fa-triangle-exclamation me-1" style="color:#fbbf24;"></i>
+            Research tool only — not a clinical diagnosis. Consult a qualified professional.
+          </p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────────── RIGHT: Training Panel ────────────────── -->
+  <div class="col-xl-5 col-lg-6" id="training">
+
+    <!-- Text model card -->
+    <div class="card mb-4">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-microchip"></i></div>
+          NLP Model Training
+          <span class="tag tag-purple ms-auto" style="font-size:10.5px;">4 Classifiers</span>
+        </div>
+      </div>
+      <div class="card-body-custom">
+
+        <!-- Step 1 -->
+        <div class="train-step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div style="font-size:13px; font-weight:700; color:#ffffff !important; margin-bottom:6px;">Upload Training Dataset</div>
+            <input class="form-control" type="file" id="datasetFile" accept=".csv">
+            <p style="font-size:11.5px; color:#94a3b8 !important; margin-top:6px;">
+              CSV with <code style="color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 5px; border-radius:4px;">text</code> + <code style="color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 5px; border-radius:4px;">label</code> columns (0 = normal, 1 = depressed)
+            </p>
+            <button class="btn-secondary-custom mt-2" id="uploadBtn" style="font-size:12px; padding:8px 14px;">
+              <i class="fas fa-cloud-upload-alt"></i> Upload
+            </button>
+            <div id="uploadAlert" class="d-none"></div>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="train-step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div style="font-size:13px; font-weight:700; color:#ffffff !important; margin-bottom:4px;">Train &amp; Compare Models</div>
+            <p style="font-size:11.5px; color:#94a3b8 !important; margin-bottom:10px;">
+              Trains <strong style="color:#ffffff;">LR, Naïve Bayes, SVM &amp; SGD</strong> — auto-selects best by F1 score.
+            </p>
+            <button class="btn-primary-custom" id="trainBtn" disabled style="font-size:13px; padding:11px 18px;">
+              <i class="fas fa-play"></i> Start Training
+            </button>
+            <div id="trainLoader" class="d-none text-center mt-3">
+              <div class="spinner-ring"></div>
+              <p class="mt-2" style="font-size:12px; color:var(--text-muted);" id="trainStatusMsg">Initialising…</p>
+            </div>
+            <div id="trainAlert" class="d-none mt-2"></div>
+          </div>
+        </div>
+
+        <!-- Training results -->
+        <div id="trainResultCard" class="d-none mt-2">
+          <div class="alert-custom alert-success mb-3">
+            <i class="fas fa-check-circle"></i>
+            <span>Training Complete! <strong id="metricBestModel"></strong></span>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-3"><div class="metric-pill"><div class="metric-pill-val" id="metricAccuracy">—</div><div class="metric-pill-lbl">Acc</div></div></div>
+            <div class="col-3"><div class="metric-pill"><div class="metric-pill-val" id="metricPrecision">—</div><div class="metric-pill-lbl">Prec</div></div></div>
+            <div class="col-3"><div class="metric-pill"><div class="metric-pill-val" id="metricRecall">—</div><div class="metric-pill-lbl">Rec</div></div></div>
+            <div class="col-3"><div class="metric-pill"><div class="metric-pill-val" id="metricF1">—</div><div class="metric-pill-lbl">F1</div></div></div>
+          </div>
+          <p style="font-size:11px; color:var(--text-muted); text-align:center;" id="metricDataset"></p>
+        </div>
+
+        <!-- Model comparison table -->
+        <div id="comparisonSection" class="d-none mt-3">
+          <hr class="section-divider">
+          <p style="font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:10px;">
+            <i class="fas fa-ranking-star me-1"></i>Model Comparison
+          </p>
+          <div style="overflow-x:auto;">
+            <table class="comparison-table" id="comparisonTable">
+              <thead><tr><th>Model</th><th>Acc</th><th>Prec</th><th>Recall</th><th>F1</th></tr></thead>
+              <tbody id="comparisonBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Visual AI Training card -->
+    <div class="card">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon" style="background:rgba(6,182,212,.14); border-color:rgba(6,182,212,.2); color:#67e8f9;">
+            <i class="fas fa-eye"></i>
+          </div>
+          Visual AI Training
+          <span class="tag tag-cyan ms-auto" style="font-size:10px;">Image Model</span>
+        </div>
+      </div>
+      <div class="card-body-custom">
+
+        <!-- Dataset info -->
+        <div id="imgDatasetInfo" class="mb-3"
+             style="background:rgba(6,182,212,.06); border:1px solid rgba(6,182,212,.15); border-radius:10px; padding:12px 16px;">
+          <p style="font-size:10px; font-weight:700; color:#67e8f9; text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px;">
+            <i class="fas fa-folder-open me-1"></i>dataset_images/ folder
+          </p>
+          <div style="display:flex; gap:20px; font-size:12px;">
+            <div><span style="color:var(--text-muted);">Depressed: </span><strong id="imgDepCount" style="color:#fb7185;">—</strong></div>
+            <div><span style="color:var(--text-muted);">Normal: </span><strong id="imgNrmCount" style="color:#34d399;">—</strong></div>
+            <div><span style="color:var(--text-muted);">Total: </span><strong id="imgTotalCount" style="color:var(--text);">—</strong></div>
+          </div>
+        </div>
+
+        <p style="font-size:12.5px; color:#cbd5e1 !important; margin-bottom:14px; line-height:1.8;">
+          Trains <strong style="color:#ffffff;">GradientBoosting + SVM-RBF</strong> using <strong style="color:#ffffff;">40 visual features</strong>:
+          colour psychology, saturation, texture, sharpness, histogram entropy, composition &amp; more — not just brightness.
+        </p>
+
+        <div id="imgModelBadge" class="d-none mb-3">
+          <div class="alert-custom alert-success" style="padding:8px 12px;">
+            <i class="fas fa-check-circle"></i>
+            <span style="font-size:12px;">Visual model active — <strong id="imgModelName"></strong></span>
+          </div>
+        </div>
+
+        <button class="btn-secondary-custom w-100" id="imgTrainBtn"
+          style="border-color:rgba(6,182,212,.3); color:#67e8f9;">
+          <i class="fas fa-camera"></i> Train Visual AI Model
+        </button>
+
+        <div id="imgTrainLoader" class="d-none text-center mt-3">
+          <div class="spinner-ring" style="border-top-color:var(--cyan);"></div>
+          <p class="mt-2" style="font-size:12px; color:var(--text-muted);" id="imgTrainMsg">
+            Extracting visual features&hellip;
+          </p>
+        </div>
+        <div id="imgTrainAlert" class="d-none mt-2"></div>
+
+        <div id="imgResultCard" class="d-none mt-3">
+          <div class="row g-2">
+            <div class="col-6">
+              <div class="metric-pill">
+                <div class="metric-pill-val" id="imgMetricAcc"
+                  style="background:linear-gradient(135deg,#67e8f9,#c4b5fd); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">—</div>
+                <div class="metric-pill-lbl">Accuracy</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="metric-pill">
+                <div class="metric-pill-val" id="imgMetricF1"
+                  style="background:linear-gradient(135deg,#67e8f9,#c4b5fd); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">—</div>
+                <div class="metric-pill-lbl">F1 Score</div>
+              </div>
+            </div>
+          </div>
+          <p style="font-size:11px; color:var(--text-muted); text-align:center; margin-top:8px;" id="imgMetricModel"></p>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  // ── Char counter ───────────────────────────────────────────────────────────
+  const postText = document.getElementById('postText');
+  const charCounter = document.getElementById('charCounter');
+  postText?.addEventListener('input', () => {
+    charCounter.textContent = postText.value.length + ' chars';
+  });
+
+  // ── Image preview ──────────────────────────────────────────────────────────
+  const imgInput   = document.getElementById('postImage');
+  const imgPreview = document.getElementById('imgPreview');
+  const previewWrap= document.getElementById('imgPreviewWrap');
+  const placeholder= document.getElementById('imgPlaceholder');
+  const imgFileName= document.getElementById('imgFileName');
+
+  imgInput?.addEventListener('change', () => {
+    const file = imgInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      imgPreview.src      = e.target.result;
+      previewWrap.style.display  = 'block';
+      placeholder.style.display  = 'none';
+      imgFileName.textContent    = file.name;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // ── Override emotion bars render → use chip style ─────────────────────────
+  window._renderEmotions = function(emotions) {
+    const el = document.getElementById('emotionBars');
+    if (!el) return;
+    const EMOTION_META = {
+      sadness:    { color: '#6366f1', icon: '😔' },
+      anxiety:    { color: '#f97316', icon: '😰' },
+      hopelessness: { color: '#ef4444', icon: '😞' },
+      anger:      { color: '#f43f5e', icon: '😠' },
+      loneliness: { color: '#8b5cf6', icon: '😶' },
+      fatigue:    { color: '#64748b', icon: '😴' },
+    };
+    const sorted = Object.entries(emotions).sort((a,b) => b[1] - a[1]);
+    el.innerHTML = sorted.map(([k, v]) => {
+      const meta = EMOTION_META[k] || { color: '#8b5cf6', icon: '💭' };
+      const pct  = Math.round(v * 100);
+      return `<div class="emotion-chip">
+        <div class="emotion-chip-dot" style="background:${meta.color};"></div>
+        <span>${meta.icon} ${k.charAt(0).toUpperCase()+k.slice(1)}</span>
+        <span class="emotion-chip-pct" style="color:${meta.color};">${pct}%</span>
+      </div>`;
+    }).join('');
+  };
+</script>
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+{% endblock %}

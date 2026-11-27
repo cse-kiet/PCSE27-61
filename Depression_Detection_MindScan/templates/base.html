@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}MindScan AI{% endblock %} — Depression Detection System</title>
+  <meta name="description" content="AI-powered mental health screening tool for detecting depression signals from social media content.">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+<!-- Sidebar overlay (mobile) -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- ── Sidebar ── -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-brand-icon">🧠</div>
+    <div>
+      <div class="sidebar-brand-text">MindScan AI</div>
+      <span class="sidebar-brand-sub">Depression Detection System</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <span class="nav-label">Analysis</span>
+    <a href="/" class="nav-item {{ 'active' if request.path == '/' else '' }}">
+      <span class="nav-icon"><i class="fas fa-search"></i></span>
+      <span>Analyze Post</span>
+    </a>
+    <a href="/batch" class="nav-item {{ 'active' if request.path == '/batch' else '' }}">
+      <span class="nav-icon"><i class="fas fa-layer-group"></i></span>
+      <span>Batch Analysis</span>
+      <span class="nav-badge">CSV</span>
+    </a>
+
+    <span class="nav-label">Insights</span>
+    <a href="/dashboard" class="nav-item {{ 'active' if request.path == '/dashboard' else '' }}">
+      <span class="nav-icon"><i class="fas fa-chart-line"></i></span>
+      <span>Dashboard</span>
+    </a>
+    <a href="/history" class="nav-item {{ 'active' if request.path == '/history' else '' }}">
+      <span class="nav-icon"><i class="fas fa-history"></i></span>
+      <span>History</span>
+    </a>
+    <a href="/evaluation" class="nav-item {{ 'active' if request.path == '/evaluation' else '' }}">
+      <span class="nav-icon"><i class="fas fa-chart-column"></i></span>
+      <span>Evaluation</span>
+    </a>
+
+    <span class="nav-label">MoodFeed™</span>
+    <a href="/feed" class="nav-item {{ 'active' if request.path == '/feed' else '' }}" style="color: var(--accent);">
+      <span class="nav-icon" style="background: rgba(99,102,241,.18); color:var(--accent);"><i class="fas fa-rss"></i></span>
+      <span>Feed Engine</span>
+      <span class="nav-badge" style="background:rgba(99,102,241,.2); color:var(--accent);">NEW</span>
+    </a>
+    <a href="/users" class="nav-item {{ 'active' if request.path == '/users' else '' }}">
+      <span class="nav-icon"><i class="fas fa-users"></i></span>
+      <span>User Profiles</span>
+    </a>
+    <a href="/feed/simulate" class="nav-item {{ 'active' if request.path == '/feed/simulate' else '' }}">
+      <span class="nav-icon"><i class="fas fa-mobile-screen"></i></span>
+      <span>Feed Simulator</span>
+    </a>
+
+    <span class="nav-label">System</span>
+    <a href="/#training" class="nav-item" id="navTrain">
+      <span class="nav-icon"><i class="fas fa-microchip"></i></span>
+      <span>Train Model</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-footer-text">
+      <i class="fas fa-shield-alt me-1"></i> Research purposes only<br>
+      <span style="font-size:10px; opacity:.7;">v2.0 · Final Year Major Project</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ── Main Wrapper ── -->
+<div class="main-wrapper">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="hamburger" id="hamburger" aria-label="Toggle sidebar">
+      <i class="fas fa-bars"></i>
+    </button>
+    <div class="topbar-title">
+      {% block page_title %}MindScan AI{% endblock %}
+      <span class="topbar-subtitle">{% block page_subtitle %}{% endblock %}</span>
+    </div>
+    <div class="ms-auto d-flex align-items-center gap-3">
+      <a href="/dashboard" class="topbar-link"><i class="fas fa-chart-bar"></i></a>
+      <a href="/history" class="topbar-link"><i class="fas fa-history"></i></a>
+      <div class="topbar-badge">
+        <span class="dot-pulse"></span> Screening Engine Active
+      </div>
+    </div>
+  </header>
+
+  <!-- Page Content -->
+  <main class="page-content">
+    {% block content %}{% endblock %}
+  </main>
+
+</div><!-- end main-wrapper -->
+
+<!-- Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Sidebar toggle -->
+<script>
+  const _sidebar = document.getElementById('sidebar');
+  const _overlay = document.getElementById('sidebarOverlay');
+  document.getElementById('hamburger')?.addEventListener('click', () => {
+    _sidebar.classList.toggle('open');
+    _overlay.classList.toggle('active');
+  });
+  _overlay?.addEventListener('click', () => {
+    _sidebar.classList.remove('open');
+    _overlay.classList.remove('active');
+  });
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}— Analytics &amp; Insights{% endblock %}
+
+{% block content %}
+
+<!-- ── Stat Cards ── -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(99, 102, 241, 0.12); color:var(--accent);">
+        <i class="fas fa-file-lines"></i>
+      </div>
+      <div>
+        <div class="stat-value" id="statTotal">—</div>
+        <div class="stat-label">Total Screened</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(244, 63, 94, 0.12); color:var(--red);">
+        <i class="fas fa-triangle-exclamation"></i>
+      </div>
+      <div>
+        <div class="stat-value" id="statDepressed" style="color:var(--red);">—</div>
+        <div class="stat-label">Depressive Signals</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(16, 185, 129, 0.12); color:var(--green);">
+        <i class="fas fa-circle-check"></i>
+      </div>
+      <div>
+        <div class="stat-value" id="statNotDepressed" style="color:var(--green);">—</div>
+        <div class="stat-label">Non-Depressed</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(20, 184, 166, 0.12); color:var(--cyan);">
+        <i class="fas fa-chart-pie"></i>
+      </div>
+      <div>
+        <div class="stat-value" id="statPct" style="color:var(--cyan);">—</div>
+        <div class="stat-label">Depression Rate</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Charts Row 1 ── -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-chart-pie"></i></div>
+          Prediction Distribution
+        </div>
+      </div>
+      <div class="card-body-custom">
+        <div class="chart-container">
+          <canvas id="pieChart"></canvas>
+        </div>
+        <div id="emptyPie" class="empty-state d-none">
+          <div class="empty-icon">🥧</div>
+          <div class="empty-text">No data yet</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-chart-line"></i></div>
+          Analysis Trend — Last 30 Days
+        </div>
+      </div>
+      <div class="card-body-custom">
+        <div class="chart-container">
+          <canvas id="trendChart"></canvas>
+        </div>
+        <div id="emptyTrend" class="empty-state d-none">
+          <div class="empty-icon">📈</div>
+          <div class="empty-text">Not enough data yet</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Charts Row 2 ── -->
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-chart-bar"></i></div>
+          Severity Distribution
+        </div>
+      </div>
+      <div class="card-body-custom">
+        <div class="chart-container">
+          <canvas id="severityChart"></canvas>
+        </div>
+        <div id="emptySev" class="empty-state d-none">
+          <div class="empty-icon">📊</div>
+          <div class="empty-text">No data yet</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-robot"></i></div>
+          Model Info
+        </div>
+      </div>
+      <div class="card-body-custom">
+        <div id="emptySystem" class="empty-state d-none">
+          <div class="empty-icon">🤖</div>
+          <div class="empty-text">No predictions yet.<br>
+            <a href="/" style="color:var(--accent);">Analyse a post</a> to see stats.
+          </div>
+        </div>
+        <div id="systemInfo">
+          <div class="info-row"><span>Best Model</span><span id="sysModel">—</span></div>
+          <div class="info-row"><span>Training Samples</span><span id="sysSamples">—</span></div>
+          <div class="info-row"><span>Avg Confidence</span><span id="sysAvgConf">—</span></div>
+          <div class="info-row"><span>Depression Rate</span><span id="sysRate">—</span></div>
+          <div class="info-row"><span>Version</span><span>v2.0 MindScan</span></div>
+        </div>
+        <!-- Model comparison mini table -->
+        <div id="miniComparisonWrap" class="d-none mt-4">
+          <hr class="section-divider">
+          <p style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:10px;">
+            4-Model Comparison
+          </p>
+          <table class="comparison-table" id="miniComparisonTable">
+            <thead><tr><th>Model</th><th>F1</th><th>Acc</th></tr></thead>
+            <tbody id="miniComparisonBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

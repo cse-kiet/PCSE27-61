@@ -1,0 +1,282 @@
+{% extends 'base.html' %}
+{% block title %}Model Evaluation{% endblock %}
+{% block page_title %}Model Evaluation{% endblock %}
+{% block page_subtitle %}— Performance Metrics & Confusion Matrix{% endblock %}
+
+{% block head %}
+<style>
+  .cm-cell {
+    width: 120px; height: 90px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 28px; font-weight: 900; transition: transform .2s;
+  }
+  .cm-cell:hover { transform: scale(1.05); }
+  .cm-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; font-weight: 600; }
+  .cm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 260px; }
+  .metric-big { text-align: center; padding: 20px 10px; }
+  .metric-big .val {
+    font-size: 36px; font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--cyan));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .metric-big .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
+  .model-row {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    background: rgba(255,255,255,.03); border: 1px solid var(--card-border);
+    border-radius: 10px; margin-bottom: 8px; transition: border-color .2s;
+  }
+  .model-row.best { border-color: var(--accent); background: rgba(99,102,241,.07); }
+  .stat-bar { flex: 1; height: 6px; background: rgba(255,255,255,.06); border-radius: 99px; overflow: hidden; }
+  .stat-bar-fill { height: 100%; border-radius: 99px; transition: width 1s ease; width: 0; }
+  .no-model-msg { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+  .no-model-msg i { font-size: 48px; opacity: .3; margin-bottom: 16px; display: block; }
+  .img-model-card {
+    background: rgba(6,182,212,.07); border: 1px solid rgba(6,182,212,.2);
+    border-radius: 14px; padding: 20px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4" id="evalContent">
+  <div class="col-12 text-center py-5">
+    <div class="spinner-ring"></div>
+    <p class="mt-3" style="color:var(--text-muted); font-size:13px;">Loading evaluation data…</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  const container = document.getElementById('evalContent');
+
+  const res  = await fetch('/evaluation/data');
+  const data = await res.json();
+
+  if (!data.text && !data.image) {
+    container.innerHTML = `
+      <div class="col-12"><div class="no-model-msg">
+        <i class="fas fa-brain"></i>
+        <p>No trained models found yet.</p>
+        <p style="font-size:12px;">Go to <a href="/" style="color:var(--accent);">Analyze Post</a> → upload a CSV dataset → click Train to generate evaluation metrics.</p>
+      </div></div>`;
+    return;
+  }
+
+  let html = '';
+
+  // ── Text Model Section ────────────────────────────────────────────────────
+  if (data.text) {
+    const t    = data.text;
+    const comp = t.comparison || {};
+    const best = t.best_model || '';
+    const ds   = t.dataset || {};
+
+    // Best model metrics
+    const bm = comp[best] || {};
+    const cm = bm.confusion || {};
+
+    html += `
+    <!-- Text Model Overview -->
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header-custom">
+          <div class="card-title-custom">
+            <div class="card-title-icon"><i class="fas fa-microchip"></i></div>
+            Text Depression Model — Performance Report
+            <span class="tag tag-purple ms-auto" style="font-size:10px;">Best: ${best}</span>
+          </div>
+        </div>
+        <div class="card-body-custom">
+          <div class="row g-3 mb-4">
+            <div class="col-md-3"><div class="metric-big">
+              <div class="val">${pct(bm.accuracy)}</div><div class="lbl">Accuracy</div>
+            </div></div>
+            <div class="col-md-3"><div class="metric-big">
+              <div class="val">${pct(bm.precision)}</div><div class="lbl">Precision</div>
+            </div></div>
+            <div class="col-md-3"><div class="metric-big">
+              <div class="val">${pct(bm.recall)}</div><div class="lbl">Recall</div>
+            </div></div>
+            <div class="col-md-3"><div class="metric-big">
+              <div class="val">${pct(bm.f1)}</div><div class="lbl">F1 Score</div>
+            </div></div>
+          </div>
+          <p style="font-size:11px; color:var(--text-muted); text-align:center;">
+            Trained on <strong>${ds.total || '?'}</strong> samples
+            (${ds.depressed || '?'} depressed · ${ds.normal || '?'} normal)
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confusion Matrix + Model Comparison side by side -->
+    <div class="col-lg-5">
+      <div class="card" style="height:100%;">
+        <div class="card-header-custom">
+          <div class="card-title-custom">
+            <div class="card-title-icon"><i class="fas fa-table-cells"></i></div>
+            Confusion Matrix — ${best}
+          </div>
+        </div>
+        <div class="card-body-custom">
+          <p style="font-size:11px; color:var(--text-muted); margin-bottom:20px;">
+            How the best model classifies test samples across both classes.
+          </p>
+
+          <!-- Axis labels -->
+          <div style="display:flex; gap:10px; align-items:flex-start;">
+            <div style="writing-mode:vertical-rl; transform:rotate(180deg); font-size:10px; color:var(--text-muted); letter-spacing:.08em; text-transform:uppercase; padding-right:6px; align-self:center;">Actual Label</div>
+            <div>
+              <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; margin-left:130px;">Predicted Label</div>
+              <div style="display:flex; gap:0; align-items:center;">
+                <div style="width:130px;"></div>
+                <div style="width:120px; text-align:center; font-size:10px; color:var(--text-muted);">Predicted Negative</div>
+                <div style="width:120px; text-align:center; font-size:10px; color:var(--text-muted);">Predicted Positive</div>
+              </div>
+              <div style="display:flex; gap:10px; align-items:center; margin-top:4px;">
+                <div style="width:120px;">
+                  <div style="font-size:10px; color:var(--text-muted); text-align:right; padding-right:10px; line-height:90px;">Actual Negative</div>
+                  <div style="font-size:10px; color:var(--text-muted); text-align:right; padding-right:10px; line-height:90px;">Actual Positive</div>
+                </div>
+                <div class="cm-grid">
+                  <div class="cm-cell" style="background:rgba(34,197,94,.15); color:#22c55e;">
+                    ${cm.tn ?? '?'}<div class="cm-label">TN ✓</div>
+                  </div>
+                  <div class="cm-cell" style="background:rgba(239,68,68,.15); color:#ef4444;">
+                    ${cm.fp ?? '?'}<div class="cm-label">FP ✗</div>
+                  </div>
+                  <div class="cm-cell" style="background:rgba(239,68,68,.15); color:#ef4444;">
+                    ${cm.fn ?? '?'}<div class="cm-label">FN ✗</div>
+                  </div>
+                  <div class="cm-cell" style="background:rgba(34,197,94,.15); color:#22c55e;">
+                    ${cm.tp ?? '?'}<div class="cm-label">TP ✓</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-2 mt-4" style="font-size:11px; color:var(--text-muted);">
+            <div class="col-6"><span style="color:#22c55e;">■</span> TP: Correctly detected as depressed</div>
+            <div class="col-6"><span style="color:#22c55e;">■</span> TN: Correctly detected as normal</div>
+            <div class="col-6"><span style="color:#ef4444;">■</span> FP: Normal wrongly flagged as depressed</div>
+            <div class="col-6"><span style="color:#ef4444;">■</span> FN: Depressed missed by model</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model Comparison Table -->
+    <div class="col-lg-7">
+      <div class="card" style="height:100%;">
+        <div class="card-header-custom">
+          <div class="card-title-custom">
+            <div class="card-title-icon"><i class="fas fa-ranking-star"></i></div>
+            Model Comparison — All 4 Classifiers
+          </div>
+        </div>
+        <div class="card-body-custom">
+          <p style="font-size:11px; color:var(--text-muted); margin-bottom:16px;">
+            All models trained and evaluated on the same test split. Best model by F1 score is deployed.
+          </p>
+          ${Object.entries(comp).map(([name, m]) => `
+            <div class="model-row ${name === best ? 'best' : ''}">
+              <div style="min-width:140px;">
+                <div style="font-size:13px; font-weight:700;">${name}${name === best ? ' <span style="color:var(--accent); font-size:10px;">★ BEST</span>' : ''}</div>
+              </div>
+              <div style="flex:1;">
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:6px;">
+                  ${['accuracy','precision','recall','f1'].map(k => `
+                    <div>
+                      <div style="font-size:9px; color:var(--text-muted); margin-bottom:3px; text-transform:uppercase;">${k}</div>
+                      <div class="stat-bar"><div class="stat-bar-fill" data-w="${(m[k]||0)*100}" style="background:${name===best ? 'var(--accent)' : 'var(--cyan)'};"></div></div>
+                      <div style="font-size:11px; font-weight:700; margin-top:2px;">${pct(m[k])}</div>
+                    </div>`).join('')}
+                </div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // ── Image Model Section ───────────────────────────────────────────────────
+  if (data.image) {
+    const im = data.image;
+    html += `
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header-custom">
+          <div class="card-title-custom">
+            <div class="card-title-icon" style="background:rgba(6,182,212,.14); color:var(--cyan);"><i class="fas fa-eye"></i></div>
+            Visual AI Model — Performance Report
+            <span class="tag tag-cyan ms-auto" style="font-size:10px;">${im.best_model || 'SVM-RBF'}</span>
+          </div>
+        </div>
+        <div class="card-body-custom">
+          <div class="row g-3 align-items-center">
+            <div class="col-md-6">
+              <div class="img-model-card">
+                <div class="row g-3">
+                  <div class="col-6"><div class="metric-big">
+                    <div class="val" style="background:linear-gradient(135deg,var(--cyan),var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">${pct(im.accuracy)}</div>
+                    <div class="lbl">Accuracy</div>
+                  </div></div>
+                  <div class="col-6"><div class="metric-big">
+                    <div class="val" style="background:linear-gradient(135deg,var(--cyan),var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">${pct(im.f1)}</div>
+                    <div class="lbl">F1 Score</div>
+                  </div></div>
+                  <div class="col-6"><div class="metric-big">
+                    <div class="val" style="background:linear-gradient(135deg,var(--cyan),var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">${pct(im.reliability)}</div>
+                    <div class="lbl">Reliability</div>
+                  </div></div>
+                  <div class="col-6"><div class="metric-big">
+                    <div class="val" style="background:linear-gradient(135deg,var(--cyan),var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">${im.n_features || 40}</div>
+                    <div class="lbl">Features</div>
+                  </div></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div style="font-size:12px; color:var(--text-muted); line-height:1.9;">
+                <p><i class="fas fa-database me-2" style="color:var(--cyan);"></i>
+                  <strong>${im.n_total || '?'}</strong> training images
+                  (${im.n_depressed || '?'} depressed · ${im.n_normal || '?'} normal)
+                </p>
+                <p><i class="fas fa-vector-square me-2" style="color:var(--cyan);"></i>
+                  <strong>${im.n_features || 40} visual features</strong> extracted per image:
+                  colour psychology, saturation, Laplacian sharpness,
+                  histogram entropy, spatial composition, channel imbalance
+                </p>
+                <p><i class="fas fa-robot me-2" style="color:var(--cyan);"></i>
+                  Best classifier: <strong>${im.best_model || 'SVM-RBF'}</strong><br>
+                  Depressed recall (train): <strong>${pct(im.dep_recall_train)}</strong> &nbsp;|&nbsp;
+                  Normal recall: <strong>${pct(im.nrm_recall_train)}</strong>
+                </p>
+                <p><i class="fas fa-blend me-2" style="color:var(--cyan);"></i>
+                  Adaptive blending with heuristic — ML weight = <strong>${pct(Math.min(im.reliability, 0.85))}</strong>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  container.innerHTML = html;
+
+  // Animate bars
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll('.stat-bar-fill').forEach(b => { b.style.width = b.dataset.w + '%'; });
+  }));
+});
+
+function pct(v) {
+  if (v == null) return '—';
+  return (v * 100).toFixed(1) + '%';
+}
+</script>
+{% endblock %}

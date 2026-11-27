@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% block title %}Batch Analysis{% endblock %}
+{% block page_title %}Batch Analysis{% endblock %}
+{% block page_subtitle %}— Analyse multiple posts at once{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  <!-- Left: Upload panel -->
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header-custom">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-upload"></i></div>
+          Upload CSV File
+        </div>
+      </div>
+      <div class="card-body-custom">
+
+        <div class="drop-zone mb-4" id="dropZone" tabindex="0" role="button" aria-label="Drop CSV here or click to browse">
+          <div style="font-size:36px; margin-bottom:12px;">📄</div>
+          <p style="font-size:14px; font-weight:600; color:var(--text); margin-bottom:4px;">Drop CSV file here</p>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:16px;">or click to browse</p>
+          <input type="file" id="batchFile" accept=".csv" style="display:none;">
+          <button class="btn-secondary-custom" id="browseBtn" type="button">
+            <i class="fas fa-folder-open"></i> Browse File
+          </button>
+        </div>
+
+        <div id="fileInfo" class="d-none mb-4">
+          <div class="alert-custom alert-info">
+            <i class="fas fa-file-csv" style="font-size:18px;"></i>
+            <div>
+              <div style="font-weight:600; font-size:13px;" id="fileName">file.csv</div>
+              <div style="font-size:11px; color:var(--text-muted);">Ready to analyse</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="alert-custom alert-info mb-4">
+          <i class="fas fa-info-circle"></i>
+          <div>
+            <div style="font-size:12px; font-weight:700; margin-bottom:6px;">CSV Format Requirements</div>
+            <div style="font-size:11px; color:var(--text-muted); line-height:1.8;">
+              Must have a column named:<br>
+              <code style="color:var(--cyan);">text</code>,
+              <code style="color:var(--cyan);">tweet</code>,
+              <code style="color:var(--cyan);">post</code>,
+              <code style="color:var(--cyan);">statement</code><br>
+              One post per row · Max ~1,000 rows recommended
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-primary-custom" id="batchAnalyzeBtn" disabled>
+          <i class="fas fa-layer-group"></i> Analyse All Posts
+        </button>
+
+        <div id="batchLoader" class="d-none text-center mt-4">
+          <div class="spinner-ring"></div>
+          <p class="mt-2" style="font-size:12px; color:var(--text-muted);" id="batchStatus">Processing…</p>
+        </div>
+        <div id="batchAlert" class="d-none mt-3"></div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Results -->
+  <div class="col-lg-7">
+    <!-- Summary Stats (hidden until results arrive) -->
+    <div id="batchSummary" class="d-none row g-3 mb-4">
+      <div class="col-6">
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(124,58,237,.15); color:var(--accent);">
+            <i class="fas fa-list-ul"></i>
+          </div>
+          <div>
+            <div class="stat-value" id="batchTotal" style="color:var(--accent);">0</div>
+            <div class="stat-label">Total Posts</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(239,68,68,.15); color:var(--red);">
+            <i class="fas fa-exclamation-triangle"></i>
+          </div>
+          <div>
+            <div class="stat-value" id="batchDepressed" style="color:var(--red);">0</div>
+            <div class="stat-label">Depressed (<span id="batchPct">0</span>%)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results table card -->
+    <div class="card">
+      <div class="card-header-custom" style="display:flex; align-items:center; justify-content:space-between;">
+        <div class="card-title-custom">
+          <div class="card-title-icon"><i class="fas fa-table"></i></div>
+          Results
+        </div>
+        <button class="btn-secondary-custom d-none" id="downloadBtn" style="padding:6px 14px; font-size:12px;">
+          <i class="fas fa-download"></i> Download CSV
+        </button>
+      </div>
+      <div class="card-body-custom">
+
+        <div id="batchEmpty" class="empty-state">
+          <div class="empty-icon">📋</div>
+          <div class="empty-text">Upload a CSV file and click<br>"Analyse All Posts" to see results here.</div>
+        </div>
+
+        <div id="batchResultTable" class="d-none" style="overflow-x:auto; max-height:480px; overflow-y:auto;">
+          <table class="data-table">
+            <thead style="position:sticky; top:0; background:var(--card-bg); z-index:1;">
+              <tr>
+                <th>#</th>
+                <th>Text</th>
+                <th>Prediction</th>
+                <th>Severity</th>
+                <th>Confidence</th>
+              </tr>
+            </thead>
+            <tbody id="batchBody"></tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/batch.js') }}"></script>
+{% endblock %}

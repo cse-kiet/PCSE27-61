@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}History{% endblock %}
+{% block page_title %}Prediction History{% endblock %}
+{% block page_subtitle %}— All past analyses{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header-custom" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+    <div class="card-title-custom">
+      <div class="card-title-icon"><i class="fas fa-history"></i></div>
+      All Predictions
+      <span class="tag tag-purple ms-2" id="totalCount" style="font-size:10px;"></span>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn-secondary-custom" id="refreshBtn" style="padding:6px 14px; font-size:12px;">
+        <i class="fas fa-rotate-right"></i> Refresh
+      </button>
+      <button class="btn-danger-custom" id="clearBtn" style="padding:6px 14px; font-size:12px;">
+        <i class="fas fa-trash"></i> Clear All
+      </button>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <input type="text" id="searchInput" class="form-control" placeholder="🔍 Search text..."
+           style="max-width:280px;">
+    <select id="filterPrediction" class="form-control" style="max-width:175px;">
+      <option value="">All Predictions</option>
+      <option value="Depressed">Depressed</option>
+      <option value="Not Depressed">Not Depressed</option>
+    </select>
+    <select id="filterSeverity" class="form-control" style="max-width:175px;">
+      <option value="">All Severity Levels</option>
+      <option value="Minimal Risk">🟢 Minimal Risk</option>
+      <option value="Low Risk">🟡 Low Risk</option>
+      <option value="Moderate Risk">🟠 Moderate Risk</option>
+      <option value="High Risk">🔴 High Risk</option>
+      <option value="Severe Risk">⛔ Severe Risk</option>
+    </select>
+  </div>
+
+  <!-- Loading -->
+  <div id="historyLoader" class="text-center p-5">
+    <div class="spinner-ring"></div>
+    <p style="color:var(--text-muted); font-size:13px; margin-top:14px;">Loading history…</p>
+  </div>
+
+  <!-- Empty state -->
+  <div id="historyEmpty" class="d-none empty-state">
+    <div class="empty-icon">🕐</div>
+    <div class="empty-text">No predictions yet.<br>
+      Go to <a href="/" style="color:var(--accent);">Analyse Post</a> to get started.
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div id="historyTableWrap" class="d-none" style="overflow-x:auto;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Text Snippet</th>
+          <th>Prediction</th>
+          <th>Severity</th>
+          <th>Confidence</th>
+          <th>📷</th>
+          <th>Date &amp; Time</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+
+  <div id="historyFooter" class="d-none"
+       style="padding:12px 24px; border-top:1px solid var(--border);
+              font-size:12px; color:var(--text-muted);">
+    Showing <strong id="historyCount">0</strong> records
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/history.js') }}"></script>
+{% endblock %}
